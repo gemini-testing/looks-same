@@ -753,3 +753,33 @@ describe('getDiffArea', () => {
         expect(result).to.deep.equal({left: 12, top: 6, right: 12, bottom: 6});
     });
 });
+
+describe('invalid PNG inputs', () => {
+    it('rejects an empty file even when both inputs are identical', async () => {
+        const path = temp.path({suffix: '.png'});
+        fs.writeFileSync(path, '');
+        try {
+            await expect(looksSame(path, path)).to.be.rejectedWith(/empty PNG/i);
+        } finally {
+            fs.unlinkSync(path);
+        }
+    });
+
+    it('rejects an empty second buffer', async () => {
+        await expect(looksSame(readImage('ref.png'), Buffer.alloc(0))).to.be.rejectedWith(/empty PNG/i);
+    });
+
+    it('checks the PNG header when calculating the diff area directly', async () => {
+        await expect(looksSame.getDiffArea(Buffer.alloc(0), readImage('ref.png'))).to.be.rejectedWith(/empty PNG/i);
+    });
+
+    it('rejects a truncated PNG before reading its dimensions', async () => {
+        const truncated = readImage('ref.png').subarray(0, 20);
+        await expect(looksSame(truncated, truncated)).to.be.rejectedWith(/invalid PNG header/i);
+    });
+
+    it('rejects non-PNG buffers even when they are long enough to read dimensions', async () => {
+        const invalid = Buffer.alloc(64);
+        await expect(looksSame(invalid, invalid)).to.be.rejectedWith(/invalid PNG header/i);
+    });
+});
